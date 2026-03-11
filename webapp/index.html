@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="EchoGuard — AI Patient Monitoring Dashboard">
+    <title>EchoGuard — Patient Monitor</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- ═══ Top Navigation Bar ═══ -->
+    <header class="topbar">
+        <div class="topbar-left">
+            <div class="logo">
+                <span class="logo-icon">🛡️</span>
+                <span class="logo-text">Echo<span class="logo-accent">Guard</span></span>
+            </div>
+            <span class="system-badge">AI Patient Monitor</span>
+        </div>
+        <div class="topbar-right">
+            <button class="btn-demo" id="demoToggle" title="Toggle Demo Mode">
+                <span class="demo-icon">🎬</span>
+                <span class="demo-label" id="demoLabel">Start Demo</span>
+            </button>
+            <div class="connection-status" id="connectionStatus">
+                <span class="status-dot disconnected"></span>
+                <span class="status-text">Disconnected</span>
+            </div>
+            <div class="clock" id="clock">--:--:--</div>
+        </div>
+    </header>
+
+    <!-- ═══ Main Dashboard Grid ═══ -->
+    <main class="dashboard">
+
+        <!-- ── Status Cards Row ── -->
+        <section class="status-cards">
+            <div class="card stat-card">
+                <div class="stat-icon system-icon">⚙️</div>
+                <div class="stat-info">
+                    <span class="stat-label">System</span>
+                    <span class="stat-value" id="systemStatus">Offline</span>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div class="stat-icon audio-icon">🎙️</div>
+                <div class="stat-info">
+                    <span class="stat-label">Audio AI</span>
+                    <span class="stat-value" id="audioStatus">Standby</span>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div class="stat-icon vision-icon">📷</div>
+                <div class="stat-info">
+                    <span class="stat-label">Vision AI</span>
+                    <span class="stat-value" id="visionStatus">Standby</span>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div class="stat-icon voice-icon">🗣️</div>
+                <div class="stat-info">
+                    <span class="stat-label">Voice AI</span>
+                    <span class="stat-value" id="voiceStatus">Standby</span>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div class="stat-icon omni-icon">🧠</div>
+                <div class="stat-info">
+                    <span class="stat-label">Mini-Omni2</span>
+                    <span class="stat-value" id="omniStatus">Stopped</span>
+                </div>
+            </div>
+            <div class="card stat-card">
+                <div class="stat-icon alert-icon">🚨</div>
+                <div class="stat-info">
+                    <span class="stat-label">Alerts</span>
+                    <span class="stat-value" id="alertCount">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Main Content Grid ── -->
+        <div class="content-grid">
+
+            <!-- Left Column -->
+            <div class="left-column">
+                <!-- Patient Status Panel -->
+                <section class="card patient-status-card">
+                    <div class="card-header">
+                        <h2>🏥 Patient Status</h2>
+                    </div>
+                    <div class="patient-status-content">
+                        <div class="patient-state" id="patientState">
+                            <div class="patient-state-icon" id="patientStateIcon">😴</div>
+                            <div class="patient-state-text" id="patientStateText">Idle</div>
+                            <div class="patient-state-sub" id="patientStateSub">No activity detected</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Active Alerts Panel -->
+                <section class="card alert-feed" id="alertFeedCard">
+                    <div class="card-header">
+                        <h2>🚨 Active Alerts</h2>
+                        <button class="btn-clear" id="clearAlerts" title="Clear alerts">Clear</button>
+                    </div>
+                    <div class="alert-list" id="alertList">
+                        <div class="empty-state">
+                            <span class="empty-icon">✅</span>
+                            <p>No alerts — all patients safe</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Cough Training Panel -->
+                <section class="card cough-training-card">
+                    <div class="card-header">
+                        <h2>🎤 Cough Training</h2>
+                        <span class="cough-model-badge" id="coughModelBadge">Not Trained</span>
+                    </div>
+                    <div class="cough-training-content">
+                        <div class="cough-sample-counts">
+                            <div class="cough-count-item">
+                                <span class="cough-count-num" id="coughSampleCount">0</span>
+                                <span class="cough-count-label">Cough</span>
+                            </div>
+                            <div class="cough-count-item">
+                                <span class="cough-count-num" id="bgSampleCount">0</span>
+                                <span class="cough-count-label">Background</span>
+                            </div>
+                        </div>
+                        <div class="cough-actions">
+                            <button class="btn-cough-record" id="btnRecordCough" title="Record a 3s cough sample">
+                                🫁 Record Cough
+                            </button>
+                            <button class="btn-cough-bg" id="btnRecordBg" title="Record 3s background noise">
+                                🔇 Record Background
+                            </button>
+                        </div>
+                        <button class="btn-cough-train" id="btnTrainModel" title="Train model on collected samples">
+                            🧠 Train Model
+                        </button>
+                        <div class="cough-status-text" id="coughStatusText">
+                            Record cough & background samples, then train
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column -->
+            <div class="right-column">
+                <!-- Live Event Feed -->
+                <section class="card event-log">
+                    <div class="card-header">
+                        <h2>📋 Live Event Feed</h2>
+                        <span class="event-count" id="eventCount">0 events</span>
+                    </div>
+                    <div class="event-table-wrapper">
+                        <table class="event-table">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Source</th>
+                                    <th>Severity</th>
+                                    <th>Event</th>
+                                    <th>Confidence</th>
+                                </tr>
+                            </thead>
+                            <tbody id="eventTableBody">
+                                <tr class="empty-row">
+                                    <td colspan="5">Waiting for events...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- System Health Panel -->
+                <section class="card health-panel">
+                    <div class="card-header">
+                        <h2>💻 System Health</h2>
+                    </div>
+                    <div class="health-grid" id="healthGrid">
+                        <div class="health-item">
+                            <span class="health-label">Queue Size</span>
+                            <span class="health-value" id="healthQueue">0</span>
+                        </div>
+                        <div class="health-item">
+                            <span class="health-label">Events Processed</span>
+                            <span class="health-value" id="healthEvents">0</span>
+                        </div>
+                        <div class="health-item">
+                            <span class="health-label">Alerts Generated</span>
+                            <span class="health-value" id="healthAlerts">0</span>
+                        </div>
+                        <div class="health-item">
+                            <span class="health-label">Uptime</span>
+                            <span class="health-value" id="healthUptime">--</span>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- ═══ Evidence Modal ═══ -->
+    <div class="modal-overlay" id="evidenceModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📸 Alert Evidence</h3>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <div class="evidence-snapshot">
+                    <div class="evidence-spinner" id="evidenceSpinner">
+                        <div class="spinner"></div>
+                        <span>Loading evidence...</span>
+                    </div>
+                    <img id="evidenceImage" src="" alt="Snapshot" style="display:none;">
+                    <div class="no-snapshot" id="noSnapshot">No snapshot available</div>
+                </div>
+                <div class="evidence-details" id="evidenceDetails"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ Alert Audio (critical sound) ═══ -->
+    <audio id="alertSound" preload="auto">
+        <source src="data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQ==" type="audio/wav">
+    </audio>
+
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>

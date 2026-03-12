@@ -7,6 +7,9 @@ All system-wide settings live here. Import Config anywhere you need them.
 class Config:
     """Central configuration for the EchoGuard system."""
 
+    # ── Bed / Location ───────────────────────────────────────────────
+    BED_ID = 203
+
     # ── Server Settings ──────────────────────────────────────────────
     SERVER_HOST = "127.0.0.1"
     SERVER_PORT = 8000
@@ -116,7 +119,11 @@ class Config:
     SINGLE_SIGNAL_FALL_CONFIDENCE = 0.85   # vision-only fall needs high confidence
     COUGH_DB_HIGH_THRESHOLD = 70           # dB above = HIGH severity
     COUGH_DB_LOW_THRESHOLD = 50            # dB below = LOW severity
-
+    # ── Temporal Filtering (false-alert reduction) ───────────────────
+    STANDING_ON_BED_MIN_SEC = 3.0          # continuous seconds before alerting
+    BED_EXIT_REQUIRE_EDGE_AND_MOTION = True
+    DOOR_SLAM_REQUIRE_CORROBORATION = True
+    PATIENT_WALKING_OUTSIDE_BED_SEC = 10.0 # seconds outside bed zone before alert
     # ── Mini-Omni2 Reasoning Engine ────────────────────────────────
     OMNI_HOST = "127.0.0.1"
     OMNI_PORT = 60808

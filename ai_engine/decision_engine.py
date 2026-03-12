@@ -11,6 +11,7 @@ Multi-signal confirmation logic:
 
 import time
 from datetime import datetime
+from collections import defaultdict
 from utils.logger import get_logger
 from utils.config import Config
 
@@ -34,6 +35,11 @@ class DecisionEngine:
         self.cooldown = Config.ALERT_COOLDOWN_SEC
         self._last_alert_time = 0
         self._last_alert_type = None
+
+        # ── Temporal event buffers (false-alert reduction) ───────
+        self._event_first_seen = defaultdict(float)   # event_type -> first-seen timestamp
+        self._event_last_seen = defaultdict(float)    # event_type -> last-seen timestamp
+
         log.info("DecisionEngine initialized (smart multi-signal mode)")
 
     # ── Event Correlation Rules ──────────────────────────────────
@@ -84,12 +90,17 @@ class DecisionEngine:
         Analyze audio and/or vision events to produce a confirmed alert.
 
         Smart logic:
-            1. Multi-signal correlation (strongest, preferred for falls)
-            2. Single-signal with adjusted thresholds
-            3. Vision-only fall requires ≥85% confidence
-            4. Personal cough uses decibel-based severity
+            1. Temporal filtering for noisy event types
+            2. Multi-signal correlation (strongest, preferred for falls)
+            3. Single-signal with adjusted thresholds
+            4. Vision-only fall requires ≥85% confidence
+            5. Personal cough uses decibel-based severity
         """
         if audio_event is None and vision_event is None:
+            return None
+
+        # ── 0. Temporal / corroboration filters ──────────────────
+        if vision_event and not self._passes_temporal_filter(vision_event, audio_event):
             return None
 
         audio_type = audio_event.get("event") if audio_event else None
@@ -113,6 +124,7 @@ class DecisionEngine:
                     "source": "multi_signal",
                     "audio_event": audio_type,
                     "vision_event": vision_type,
+                    "bed_id": Config.BED_ID,
                     "timestamp": datetime.now().isoformat(),
                 }
                 log.info(f"Multi-signal match: {audio_type} + {vision_type} → {alert_type}")
@@ -142,6 +154,7 @@ class DecisionEngine:
                     "severity": Config.SEVERITY_HIGH,  # HIGH not CRITICAL without audio
                     "confidence": round(confidence, 2),
                     "source": "vision",
+                    "bed_id": Config.BED_ID,
                     "timestamp": datetime.now().isoformat(),
                 }
                 log.info(f"Vision-only alert (high conf): {event_type} → {alert['alert_type']}")
@@ -161,6 +174,7 @@ class DecisionEngine:
                     "severity": severity,
                     "confidence": round(confidence, 2),
                     "source": source,
+                    "bed_id": Config.BED_ID,
                     "timestamp": datetime.now().isoformat(),
                 }
                 log.info(f"Single-signal alert: {event_type} → {alert_type}")
@@ -195,6 +209,61 @@ class DecisionEngine:
             return True
         elapsed = time.time() - self._last_alert_time
         return elapsed >= self.cooldown
+
+    # ── Temporal / Corroboration Filtering ────────────────────────
+
+    def _passes_temporal_filter(self, vision_event: dict, audio_event: dict | None) -> bool:
+        """
+        Apply temporal-smoothing and corroboration rules to reduce
+        false alerts for noisy event types.
+
+        Returns True if the event should proceed to alert generation.
+        """
+        etype = vision_event.get("event", "")
+        now = time.time()
+
+        # -- standing_on_bed: require continuous detection > 3 s --
+        if etype == "standing_on_bed":
+            if etype not in self._event_first_seen or \
+               now - self._event_last_seen.get(etype, 0) > 2.0:
+                self._event_first_seen[etype] = now
+            self._event_last_seen[etype] = now
+            duration = now - self._event_first_seen[etype]
+            if duration < Config.STANDING_ON_BED_MIN_SEC:
+                log.info(f"[FILTER] standing_on_bed suppressed (duration {duration:.1f}s < {Config.STANDING_ON_BED_MIN_SEC}s)")
+                return False
+
+        # -- bed_exit: require edge proximity AND downward motion / floor zone --
+        if etype == "bed_exit":
+            details = vision_event.get("details", {})
+            has_edge = details.get("near_bed_edge", False)
+            has_motion = details.get("downward_motion", False) or details.get("floor_zone", False)
+            if not (has_edge and has_motion):
+                log.info("[FILTER] bed_exit suppressed (missing edge + motion/floor evidence)")
+                return False
+
+        # -- door_slam (audio): require corroborating impact_sound or abnormal_movement --
+        if audio_event and audio_event.get("event") == "door_slam":
+            has_corroboration = (
+                (vision_event and vision_event.get("event") in {"abnormal_movement", "impact_sound"}) or
+                (audio_event.get("corroborated", False))
+            )
+            if not has_corroboration:
+                log.info("[FILTER] door_slam suppressed (no corroboration)")
+                return False
+
+        # -- patient_walking: only alert if outside bed zone > 10 s --
+        if etype == "patient_walking":
+            if etype not in self._event_first_seen or \
+               now - self._event_last_seen.get(etype, 0) > 2.0:
+                self._event_first_seen[etype] = now
+            self._event_last_seen[etype] = now
+            duration = now - self._event_first_seen[etype]
+            if duration < Config.PATIENT_WALKING_OUTSIDE_BED_SEC:
+                log.info(f"[FILTER] patient_walking suppressed (duration {duration:.1f}s < {Config.PATIENT_WALKING_OUTSIDE_BED_SEC}s)")
+                return False
+
+        return True
 
     @property
     def status(self) -> str:

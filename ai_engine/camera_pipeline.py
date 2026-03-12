@@ -82,6 +82,12 @@ class CameraPipeline:
         self._restart_count = 0
         self._crashed = False
 
+        # ── Temporal smoothing buffers (false-alert reduction) ───
+        self._standing_on_bed_first = 0.0   # first-seen timestamp
+        self._standing_on_bed_last = 0.0
+        self._patient_walking_first = 0.0
+        self._patient_walking_last = 0.0
+
         # ── Shared frame / contours for bedside monitor ──────────
         self._latest_frame = None      # numpy array (BGR)
         self._latest_contours = []     # list of cv2 contours
@@ -375,11 +381,19 @@ class CameraPipeline:
             return {"event": "patient_on_floor", "confidence": round(conf, 2),
                     "timestamp": now, "details": {"zone": "floor", "area": total_area, "pos": pos}}
 
-        # ── Standing on bed ──────────────────────────────────────
+        # ── Standing on bed (temporal smoothing) ─────────────────
         if cy < h * self._bed_zone_ratio and bh > bw * 1.5:
+            now_ts = time.time()
+            if now_ts - self._standing_on_bed_last > 2.0:
+                self._standing_on_bed_first = now_ts
+            self._standing_on_bed_last = now_ts
+            duration = now_ts - self._standing_on_bed_first
+            if duration < Config.STANDING_ON_BED_MIN_SEC:
+                return None  # not confirmed yet
             conf = min(0.85, 0.4 + (1 - cy / (h * self._bed_zone_ratio)) * 0.4)
             return {"event": "standing_on_bed", "confidence": round(conf, 2),
-                    "timestamp": now, "details": {"zone": "upper", "bbox": {"w": bw, "h": bh}, "pos": pos}}
+                    "timestamp": now, "details": {"zone": "upper", "bbox": {"w": bw, "h": bh}, "pos": pos,
+                                                   "sustained_sec": round(duration, 1)}}
 
         # ── Abnormal movement ────────────────────────────────────
         if total_area > self._motion_magnitude_threshold:

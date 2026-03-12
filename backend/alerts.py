@@ -47,6 +47,7 @@ class Alert(BaseModel):
     severity: Optional[str] = Field(default=None, description="low / medium / high / critical")
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
     source: str = Field(default="decision_engine", description="Which module generated this alert")
+    bed_id: Optional[int] = Field(default=None, description="Hospital bed number")
     timestamp: Optional[str] = None
 
     def model_post_init(self, __context):

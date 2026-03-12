@@ -277,6 +277,7 @@ function addAlert(data) {
 
     const alertCard = document.createElement("div");
     alertCard.className = `alert-card alert-${severity}`;
+    const bedLabel = data.bed_id ? `Bed ${data.bed_id}` : "";
     alertCard.innerHTML = `
         <div class="alert-card-header">
             <span class="alert-severity sev-${severity}">${severity.toUpperCase()}</span>
@@ -284,6 +285,7 @@ function addAlert(data) {
         </div>
         <div class="alert-card-body">
             <div class="alert-type">${data.alert_type || "Unknown Alert"}</div>
+            ${bedLabel ? `<div class="alert-bed" style="font-weight:700;color:#0ea5e9;margin:2px 0">${bedLabel}</div>` : ""}
             <div class="alert-confidence">Confidence: ${confidence}</div>
         </div>
         <div class="alert-card-footer">

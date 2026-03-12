@@ -213,10 +213,22 @@ class AIController:
         # 6. Report initial status to backend (with delay so pipelines can init)
         self._start_status_reporter()
 
-        # 7. Start Omni watchdog (pings Mini-Omni2 every 10s)
+        # 7. Start Mini-Omni2 server
+        log.info("[AI] Starting Mini-Omni2 model server (CPU mode)...")
+        if self.omni_client.start_server():
+            log.info("[AI] Mini-Omni2 server process launched")
+            log.info("[AI] Waiting for Mini-Omni2 model to load (this may take a few minutes on CPU)...")
+            if self.omni_client.wait_until_ready():
+                log.info("[AI] Mini-Omni2 model is ready!")
+            else:
+                log.warning("[AI] Mini-Omni2 did not become ready in time — system continues without it")
+        else:
+            log.warning("[AI] Mini-Omni2 server failed to start — system continues without it")
+
+        # 8. Start Omni watchdog (pings Mini-Omni2 every 10s)
         self.omni_client.start_watchdog()
 
-        # 8. Start debug mode status printer
+        # 9. Start debug mode status printer
         if Config.DEBUG_MODE:
             self._start_debug_printer()
 
@@ -498,17 +510,17 @@ class AIController:
 
                 status_block = (
                     f"\n"
-                    f"    ┌────── EchoGuard Live Status ──────┐\n"
-                    f"    │ Camera:           {cam_status:<12}│\n"
-                    f"    │ Mic:              {mic_status:<12}│\n"
-                    f"    │ Audio Events:     {audio_status:<12}│\n"
-                    f"    │ Vision Events:    {vision_status:<12}│\n"
-                    f"    │ Omni Model:       {omni_status:<12}│\n"
-                    f"    │ Reasoning Engine: {reason_status:<12}│\n"
-                    f"    │ Voice Assistant:  {voice_status:<12}│\n"
-                    f"    │ GPU:             {'YES' if gpu_info['gpu_available'] else 'NO':<12}│\n"
-                    f"    │ Device:          {gpu_info['device']:<12}│\n"
-                    f"    └───────────────────────────────────┘"
+                    f"    +---------- EchoGuard Live Status ----------+\n"
+                    f"    | Camera:           {cam_status:<20}|\n"
+                    f"    | Mic:              {mic_status:<20}|\n"
+                    f"    | Audio Events:     {audio_status:<20}|\n"
+                    f"    | Vision Events:    {vision_status:<20}|\n"
+                    f"    | Omni Model:       {omni_status:<20}|\n"
+                    f"    | Reasoning Engine: {reason_status:<20}|\n"
+                    f"    | Voice Assistant:  {voice_status:<20}|\n"
+                    f"    | GPU:              {'YES' if gpu_info['gpu_available'] else 'NO':<20}|\n"
+                    f"    | Device:           {gpu_info['device']:<20}|\n"
+                    f"    +-------------------------------------------+"
                 )
                 log.info(status_block)
 

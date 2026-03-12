@@ -107,6 +107,7 @@ class AudioPipeline:
         self._reconnect_count = 0
         self._consecutive_mic_failures = 0
         self._sd = None  # sounddevice module reference
+        self._input_stream = None  # persistent InputStream to avoid stop/start crashes
 
         # ── Crash / recovery ─────────────────────────────────────
         self._error = None
@@ -141,6 +142,7 @@ class AudioPipeline:
     def stop(self):
         """Stop the audio pipeline gracefully."""
         self._running = False
+        self._close_input_stream()
         if self._thread:
             self._thread.join(timeout=5)
         log.info("AudioPipeline stopped")
@@ -189,12 +191,20 @@ class AudioPipeline:
     # ── Microphone Management ────────────────────────────────────
 
     def _init_microphone(self) -> bool:
-        """Try to initialize the microphone via sounddevice."""
+        """Try to initialize the microphone via sounddevice with persistent InputStream."""
         try:
             import sounddevice as sd
             self._sd = sd
             # Quick test: query default device
             sd.query_devices(kind="input")
+            # Create a persistent InputStream to avoid PortAudio stop/start crashes
+            self._input_stream = sd.InputStream(
+                samplerate=self.sample_rate,
+                channels=Config.AUDIO_CHANNELS,
+                dtype="float32",
+                blocksize=self._step_samples,
+            )
+            self._input_stream.start()
             self._mic_available = True
             self._consecutive_mic_failures = 0
             log.info("Microphone available via sounddevice")
@@ -205,14 +215,32 @@ class AudioPipeline:
             log.warning(f"Microphone not available: {e}")
             return False
 
+    def _close_input_stream(self):
+        """Close the persistent InputStream if open."""
+        if self._input_stream is not None:
+            try:
+                self._input_stream.stop()
+                self._input_stream.close()
+            except Exception:
+                pass
+            self._input_stream = None
+
     def _reconnect_microphone(self) -> bool:
         """Attempt to reconnect the microphone."""
         self._reconnect_count += 1
         log.info(f"[AUDIO] Attempting mic reconnect (#{self._reconnect_count})")
+        self._close_input_stream()
         try:
             import sounddevice as sd
             self._sd = sd
             sd.query_devices(kind="input")
+            self._input_stream = sd.InputStream(
+                samplerate=self.sample_rate,
+                channels=Config.AUDIO_CHANNELS,
+                dtype="float32",
+                blocksize=self._step_samples,
+            )
+            self._input_stream.start()
             self._mic_available = True
             self._consecutive_mic_failures = 0
             log.info("[AUDIO] Microphone reconnected successfully")
@@ -337,16 +365,17 @@ class AudioPipeline:
     def _record_step(self) -> np.ndarray:
         """
         Record one step-sized audio chunk (default 1.5s).
+        Uses a persistent InputStream.read() to avoid PortAudio stop/start
+        crashes (Windows access violation in sd.rec/sd.stop cycle).
         Returns 1D float32 array, or None on failure.
         """
         try:
-            recording = self._sd.rec(
-                frames=self._step_samples,
-                samplerate=self.sample_rate,
-                channels=Config.AUDIO_CHANNELS,
-                dtype="float32",
-            )
-            self._sd.wait()
+            if self._input_stream is None or not self._input_stream.active:
+                return None
+
+            recording, overflowed = self._input_stream.read(self._step_samples)
+            if overflowed:
+                log.debug("[AUDIO] Input overflow (some audio may be lost)")
 
             audio = recording.flatten()
             peak = np.max(np.abs(audio))

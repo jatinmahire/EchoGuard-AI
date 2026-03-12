@@ -77,6 +77,7 @@ class VoiceAssistant:
         self._recognizer = None
         self._mic_available = False
         self._sr_available = False
+        self._voice_stream = None  # persistent InputStream
 
         # Stats
         self._activations = 0
@@ -108,6 +109,13 @@ class VoiceAssistant:
     def stop(self):
         """Stop the voice assistant."""
         self._running = False
+        if self._voice_stream is not None:
+            try:
+                self._voice_stream.stop()
+                self._voice_stream.close()
+            except Exception:
+                pass
+            self._voice_stream = None
         if self._thread:
             self._thread.join(timeout=5)
         log.info("VoiceAssistant stopped")
@@ -115,12 +123,18 @@ class VoiceAssistant:
     # ── Module Loading ───────────────────────────────────────────
 
     def _init_speech(self) -> bool:
-        """Initialize speech recognition and microphone."""
+        """Initialize speech recognition and microphone with persistent InputStream."""
         # Try sounddevice for mic
         try:
             import sounddevice as sd
             self._sd = sd
             sd.query_devices(kind="input")
+            self._voice_stream = sd.InputStream(
+                samplerate=Config.AUDIO_SAMPLE_RATE,
+                channels=1,
+                dtype="float32",
+            )
+            self._voice_stream.start()
             self._mic_available = True
             log.info("VoiceAssistant: microphone available")
         except Exception as e:
@@ -331,6 +345,7 @@ class VoiceAssistant:
     def _listen_and_recognize(self, duration: float) -> str | None:
         """
         Record audio for `duration` seconds and attempt speech-to-text.
+        Uses persistent InputStream.read() to avoid PortAudio crashes.
 
         Returns recognized text, or None if nothing detected.
         """
@@ -338,15 +353,12 @@ class VoiceAssistant:
             return None
 
         try:
-            # Record audio
+            if self._voice_stream is None or not self._voice_stream.active:
+                return None
+
+            # Read audio from persistent stream
             n_samples = int(Config.AUDIO_SAMPLE_RATE * duration)
-            recording = self._sd.rec(
-                frames=n_samples,
-                samplerate=Config.AUDIO_SAMPLE_RATE,
-                channels=1,
-                dtype="float32",
-            )
-            self._sd.wait()
+            recording, overflowed = self._voice_stream.read(n_samples)
 
             audio = recording.flatten()
 

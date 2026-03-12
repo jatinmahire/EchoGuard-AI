@@ -122,9 +122,9 @@ class Config:
     OMNI_PORT = 60808
     OMNI_URL = f"http://{OMNI_HOST}:{OMNI_PORT}/chat"
     OMNI_MODEL_DIR = "mini-omni2"    # relative to project root
-    OMNI_STARTUP_TIMEOUT = 120       # seconds to wait for model loading
-    OMNI_DEVICE = "cuda:0"           # "cuda:0" or "cpu"
-    OMNI_FORCE_CPU = False           # Override to force CPU mode
+    OMNI_STARTUP_TIMEOUT = 300       # seconds to wait for model loading (CPU needs longer)
+    OMNI_DEVICE = "cpu"              # "cuda:0" or "cpu"
+    OMNI_FORCE_CPU = True            # Override to force CPU mode
     OMNI_MIN_VRAM_GB = 3.5           # Minimum free VRAM required for GPU
     OMNI_MAX_TOKENS = 256            # max tokens for reasoning responses
     OMNI_RETRY_ATTEMPTS = 3

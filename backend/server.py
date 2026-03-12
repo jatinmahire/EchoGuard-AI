@@ -280,12 +280,17 @@ async def get_health():
     recovery = {}
     omni = {}
     try:
-        from main import get_controller
-        controller = get_controller()
+        import sys
+        main_module = sys.modules.get("__main__")
+        if main_module and hasattr(main_module, "get_controller"):
+            controller = main_module.get_controller()
+        else:
+            from main import get_controller
+            controller = get_controller()
         if controller:
             recovery = controller.recovery_stats
             omni = controller.omni_recovery
-    except ImportError:
+    except Exception:
         pass  # Server running standalone without main.py
 
     report = build_health_report(

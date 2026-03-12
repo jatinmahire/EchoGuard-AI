@@ -16,6 +16,11 @@ import os
 import time
 import signal
 import threading
+import traceback
+import faulthandler
+
+# Enable faulthandler to print tracebacks on segfaults/crashes
+faulthandler.enable()
 
 # Ensure the project root is in sys.path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +31,25 @@ from utils.event_sender import wait_for_server
 from ai_engine.ai_controller import AIController
 
 log = get_logger("SYSTEM")
+
+
+def _unhandled_exception(exc_type, exc_value, exc_tb):
+    """Log unhandled exceptions instead of silently dying."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+        return
+    log.error(f"UNHANDLED EXCEPTION: {exc_type.__name__}: {exc_value}")
+    traceback.print_exception(exc_type, exc_value, exc_tb)
+
+
+def _thread_exception(args):
+    """Log unhandled exceptions from threads."""
+    log.error(f"THREAD CRASH [{args.thread.name}]: {args.exc_type.__name__}: {args.exc_value}")
+    traceback.print_exception(args.exc_type, args.exc_value, args.exc_traceback)
+
+
+sys.excepthook = _unhandled_exception
+threading.excepthook = _thread_exception
 
 # Module-level controller reference so server.py can access stats
 _controller: AIController | None = None

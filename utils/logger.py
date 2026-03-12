@@ -55,6 +55,7 @@ def get_logger(module_name: str) -> logging.Logger:
 
     if not logger.handlers:
         logger.setLevel(logging.DEBUG)
+        logger.propagate = False  # Prevent duplicate output from root logger
 
         # Console handler with color formatting
         handler = logging.StreamHandler(sys.stdout)

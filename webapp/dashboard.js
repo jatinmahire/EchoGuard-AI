@@ -397,8 +397,9 @@ function updatePipelineStatus(data) {
 function statusClass(status) {
     if (!status) return "standby";
     const s = status.toLowerCase();
-    if (s === "running" || s === "listening" || s === "conversation") return "running";
+    if (s === "running" || s === "listening" || s === "conversation" || s === "ready") return "running";
     if (s === "error" || s === "crashed") return "error";
+    if (s === "loading" || s === "recovering") return "degraded";
     if (s.includes("degraded")) return "degraded";
     return "standby";
 }
@@ -661,9 +662,9 @@ function init() {
     // Clear alerts button
     els.clearAlerts.addEventListener("click", () => {
         els.alertList.innerHTML = `
-            <div class="empty-state">
-                <span class="empty-icon">✅</span>
-                <p>No alerts — all patients safe</p>
+            <div class="empty-state active-monitoring">
+                <span class="pulse-dot"></span>
+                <p>Monitoring — No alerts detected</p>
             </div>
         `;
         alertCount = 0;

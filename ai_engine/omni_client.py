@@ -68,6 +68,15 @@ class OmniClient:
         self._last_error: Optional[str] = None
         self._recovering = False  # Guard against concurrent recovery
 
+        # ── Watchdog thread ────────────────────────────────────────
+        self._watchdog_thread: Optional[threading.Thread] = None
+        self._watchdog_running = False
+        self._watchdog_interval = Config.OMNI_WATCHDOG_INTERVAL
+
+        # ── Per-minute rate limiter ─────────────────────────────────
+        self._request_timestamps: list[float] = []
+        self._max_requests_per_min = Config.OMNI_MAX_REQUESTS_PER_MIN
+
         log.info(f"OmniClient initialized (server: {self._server_url}, device: {self._device})")
 
     # ══════════════════════════════════════════════════════════════════
@@ -146,9 +155,26 @@ class OmniClient:
             return False
 
         log.info(f"Starting Mini-Omni2 server (device: {self._device})...")
-        log.info(f"This may take 1-2 minutes while the model loads into GPU memory...")
+        log.info(f"This may take several minutes while the model loads...")
 
         try:
+            # Build environment with fresh system PATH (ensures ffmpeg is found)
+            env = os.environ.copy()
+            try:
+                import winreg
+                machine_path = winreg.QueryValueEx(
+                    winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                  r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                    "Path"
+                )[0]
+                user_path = winreg.QueryValueEx(
+                    winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment"),
+                    "Path"
+                )[0]
+                env["PATH"] = machine_path + ";" + user_path
+            except Exception:
+                pass  # Fall back to inherited PATH
+
             self._process = subprocess.Popen(
                 [
                     sys.executable, server_script,
@@ -161,6 +187,7 @@ class OmniClient:
                 stderr=subprocess.STDOUT,
                 text=True,
                 bufsize=1,
+                env=env,
             )
 
             # Start a thread to stream server logs

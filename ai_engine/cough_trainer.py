@@ -229,13 +229,16 @@ class CoughTrainer:
             self._recording = True
             log.info(f"Recording {label} sample ({duration}s)...")
 
-            audio = sd.rec(
-                frames=int(self._sample_rate * duration),
+            n_frames = int(self._sample_rate * duration)
+            stream = sd.InputStream(
                 samplerate=self._sample_rate,
                 channels=1,
                 dtype="float32",
             )
-            sd.wait()
+            stream.start()
+            audio, _ = stream.read(n_frames)
+            stream.stop()
+            stream.close()
             self._recording = False
 
             audio = audio.flatten()

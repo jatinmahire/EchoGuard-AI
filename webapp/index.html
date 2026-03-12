@@ -106,9 +106,9 @@
                         <button class="btn-clear" id="clearAlerts" title="Clear alerts">Clear</button>
                     </div>
                     <div class="alert-list" id="alertList">
-                        <div class="empty-state">
-                            <span class="empty-icon">✅</span>
-                            <p>No alerts — all patients safe</p>
+                        <div class="empty-state active-monitoring">
+                            <span class="pulse-dot"></span>
+                            <p>Monitoring — No alerts detected</p>
                         </div>
                     </div>
                 </section>
@@ -169,7 +169,7 @@
                             </thead>
                             <tbody id="eventTableBody">
                                 <tr class="empty-row">
-                                    <td colspan="5">Waiting for events...</td>
+                                    <td colspan="5"><span class="pulse-dot-inline"></span> Actively monitoring — waiting for events</td>
                                 </tr>
                             </tbody>
                         </table>

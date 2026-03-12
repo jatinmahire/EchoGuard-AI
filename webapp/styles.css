@@ -263,7 +263,39 @@ body {
     padding: 40px;
     color: var(--text-muted);
 }
+.empty-state.active-monitoring {
+    color: var(--accent-green, #4ade80);
+    gap: 12px;
+}
+.empty-state.active-monitoring p {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+}
 .empty-icon { font-size: 36px; margin-bottom: 8px; }
+
+/* Pulsing dot for active monitoring state */
+.pulse-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent-green, #4ade80);
+    animation: pulse-glow 2s ease-in-out infinite;
+}
+.pulse-dot-inline {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent-green, #4ade80);
+    animation: pulse-glow 2s ease-in-out infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+@keyframes pulse-glow {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.5); }
+    50% { opacity: 0.5; box-shadow: 0 0 8px 4px rgba(74, 222, 128, 0.25); }
+}
 
 .btn-clear {
     padding: 4px 14px;
@@ -364,7 +396,14 @@ body {
 .event-name { font-weight: 500; color: var(--text-primary); }
 .event-conf { font-variant-numeric: tabular-nums; }
 
-.empty-row td { text-align: center; color: var(--text-muted); padding: 30px; }
+.empty-row td {
+    text-align: center;
+    color: var(--accent-green, #4ade80);
+    padding: 30px;
+    font-weight: 500;
+    font-size: 13px;
+    letter-spacing: 0.3px;
+}
 
 /* Source badge */
 .source-badge {
